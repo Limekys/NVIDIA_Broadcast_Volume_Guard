@@ -1,0 +1,6 @@
+﻿2026-12-24 09:46:30 ERROR: target 'Microphone (NVIDIA Broadcast)' was not found/readable after resume. Check config.ini.
+2026-12-24 09:47:54 After resume: corrected 'NVIDIA Broadcast mic' from 0% to 100%.
+2026-12-24 09:53:21 ERROR: Multiple matching devices: Speakers [NVIDIA Broadcast]; Микрофон [NVIDIA Broadcast]
+2026-12-24 09:56:27 Corrected Microphone 'Микрофон': 0% -> 100%.
+2026-12-24 09:56:27 Corrected Speakers 'Speakers': 0% -> 100%.
+2026-12-24 09:56:27 Resume check completed successfully.
