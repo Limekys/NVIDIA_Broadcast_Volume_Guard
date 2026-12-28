@@ -18,6 +18,7 @@ Automatically restores NVIDIA Broadcast microphone and speaker volume to 100% af
 ## Requirements
 
 - Windows 11.
+- Windows Script Host with VBScript support for the hidden launcher.
 - 64-bit SoundVolumeCommandLine (`svcl.exe`), included in this repository.
 
 No additional downloads are required.
@@ -27,9 +28,9 @@ No additional downloads are required.
 1. Download or clone this repository.
 2. Make sure all files remain in the same folder.
 3. Run `Install.bat` as Administrator.
-4. The installer registers a Windows Scheduled Task triggered by the Power-Troubleshooter resume event.
+4. The installer registers a Windows Scheduled Task triggered by either `Kernel-Power` event 107 or `Power-Troubleshooter` event 1 in the System log. Run `Install.bat` again to update an existing task.
 
-After installation, the utility automatically runs whenever Windows resumes from sleep.
+After installation, Task Scheduler runs `RunVolumeGuard.vbs` through `wscript.exe` on resume. The launcher starts PowerShell with its console hidden, waits for the check to finish and returns the result to Task Scheduler.
 
 ## Configuration
 
@@ -71,13 +72,13 @@ The script does not rely exclusively on the Windows display name, so renaming a 
 
 After Windows resumes from sleep:
 
-1. Waits 5 seconds for Windows and NVIDIA Broadcast to restore audio devices.
+1. Starts the first check 5 seconds after launch. The task ignores additional resume triggers while a check is in progress.
 2. Retrieves the available audio endpoints.
 3. Searches for devices matching `SearchText`.
-4. Selects enabled device types using Capture/Render direction.
+4. Selects active endpoints for the enabled Capture and Render directions.
 5. Reads each selected device's current volume.
-6. Sets volume to 100% if it is below 100%.
-7. Retries detection if devices are not ready, for up to approximately one minute.
+6. Sets volume to 100% if it is below 100% and reads it back to verify the change.
+7. Exits as soon as all enabled devices are confirmed at 100%. If a device is missing or a correction fails, retries at 10, 15 and 20 seconds after launch.
 8. Records operations and errors in `VolumeGuard.log`.
 
 The script performs a one-time correction after resume. It does not continuously monitor audio levels or override subsequent manual changes.

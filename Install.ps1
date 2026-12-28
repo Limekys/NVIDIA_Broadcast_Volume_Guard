@@ -2,29 +2,30 @@
 $ErrorActionPreference = 'Stop'
 
 $TaskName = 'NVIDIA Broadcast Volume Guard'
-$ScriptPath = Join-Path $PSScriptRoot 'VolumeGuard.ps1'
-$PowerShell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$LauncherPath = Join-Path $PSScriptRoot 'RunVolumeGuard.vbs'
+$ScriptHost = Join-Path $env:SystemRoot 'System32\wscript.exe'
 
-if (-not (Test-Path $ScriptPath)) {
-    throw "VolumeGuard.ps1 not found: $ScriptPath"
+foreach ($Path in @($LauncherPath, $ScriptHost, (Join-Path $PSScriptRoot 'VolumeGuard.ps1'))) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "Required file not found: $Path"
+    }
 }
 
-$TaskRun = "`"$PowerShell`" -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$ScriptPath`""
+$Action = New-ScheduledTaskAction -Execute $ScriptHost -Argument "//B //NoLogo `"$LauncherPath`""
+$UserId = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+$Principal = New-ScheduledTaskPrincipal -UserId $UserId -LogonType Interactive -RunLevel Limited
 
-# Use single quotes inside XPath and escape the argument for schtasks.
-$XPath = "*[System[Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and EventID=1]]"
+# Some resumes only emit the Kernel-Power event.
+$XPath = "*[System[(Provider[@Name='Microsoft-Windows-Power-Troubleshooter'] and EventID=1) or (Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=107)]]"
 
-& schtasks.exe /Create `
-    /TN $TaskName `
-    /SC ONEVENT `
-    /EC System `
-    /MO $XPath `
-    /TR $TaskRun `
-    /F
+$TriggerClass = Get-CimClass -Namespace 'Root/Microsoft/Windows/TaskScheduler' -ClassName 'MSFT_TaskEventTrigger'
+$Trigger = New-CimInstance -CimClass $TriggerClass -ClientOnly -Property @{
+        Enabled = $true
+        Subscription = "<QueryList><Query><Select Path='System'>$XPath</Select></Query></QueryList>"
+    }
 
-if ($LASTEXITCODE -ne 0) {
-    throw "Could not register resume event task. Exit code: $LASTEXITCODE"
-}
+Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger `
+    -Principal $Principal -Force | Out-Null
 
 Write-Host ''
 Write-Host 'Successfully installed!' -ForegroundColor Green
